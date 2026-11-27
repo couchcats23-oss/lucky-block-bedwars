@@ -1619,7 +1619,7 @@ $("bview").onclick=()=>GP.cycleView();
    Everyone else is a "client": they simulate only their own movement and send actions to the host; the host streams entities,
    block changes, projectiles, drops and events back. A tiny relay server (mp-server/) pairs people into rooms and passes messages. */
 {
-const MPURL="__MP_URL__";
+const MPURL="wss://lucky-block-bedwars-server.onrender.com/ws";
 const NET={role:"off",st:"idle",ws:null,id:0,me:0,hostId:0,mode:0,players:[],live:0,evq:[],bq:[],nid:0,seq:0,
  ghost:0,mute:0,passLog:0,local:0,fa:1/60,online:null,tq:0,pm:new Map(),di:new Map(),cancel:0,conn:null,acc:0,oacc:0,sacc:0,hacc:0,voice:null};
 GP.NET=NET;

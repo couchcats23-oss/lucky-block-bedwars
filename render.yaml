@@ -1,10 +1,10 @@
+# Matches the service created on Render. Auto-deploy is off on purpose: a deploy restarts the server and drops live matches,
+# so deploy manually (Render dashboard > Manual Deploy) only when server/ changes. Game updates in docs/ do not need a deploy.
 services:
   - type: web
     name: lucky-block-bedwars-server
     runtime: node
     plan: free
-    rootDir: server
     buildCommand: echo "no build step, no dependencies"
-    startCommand: node server.js
-    healthCheckPath: /health
-    autoDeploy: true
+    startCommand: node server/server.js
+    autoDeploy: false

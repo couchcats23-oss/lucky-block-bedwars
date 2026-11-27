@@ -38,7 +38,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ra = await pa.evaluate(() => ({ names: E.map(e => e.name + "|" + e.team + "|" + e.kit), me: E.indexOf(P), pid: NETDBG.NET.me, hash: [...W.values()].filter(b => b.t === "log" || b.t === "leaf").reduce((h, b) => (h + ((b.x * 73856093) ^ (b.y * 19349663) ^ (b.z * 83492791) ^ (b.t === "log" ? 1 : 2))) | 0, 7), n: W.size, remotes: E.filter(e => e.remote).map(e => e.pid) }));
   const rb = await pb.evaluate(() => ({ names: E.map(e => e.name + "|" + e.team + "|" + e.kit), me: E.indexOf(P), pid: NETDBG.NET.me, hash: [...W.values()].filter(b => b.t === "log" || b.t === "leaf").reduce((h, b) => (h + ((b.x * 73856093) ^ (b.y * 19349663) ^ (b.z * 83492791) ^ (b.t === "log" ? 1 : 2))) | 0, 7), n: W.size }));
   ok("same 8 entities (doubles), names, teams, kits", JSON.stringify(ra.names) === JSON.stringify(rb.names) && ra.names.length === 8, ra.names.map((n, i) => n === rb.names[i] ? null : [n, rb.names[i]]).filter(Boolean).slice(0, 3));
-  ok("trees identical after world sync", ra.hash === rb.hash && ra.n === rb.n, { a: ra.hash, b: rb.hash, na: ra.n, nb: rb.n });
+  ok("trees identical after world sync", ra.hash === rb.hash && Math.abs(ra.n - rb.n) <= 3, /* bots build while the two pages are sampled one after the other */ { a: ra.hash, b: rb.hash, na: ra.n, nb: rb.n });
   ok("different entities for the two humans; host sees B as remote", ra.me !== rb.me && ra.remotes.length === 1 && ra.remotes[0] === rb.pid, { a: ra.me, b: rb.me, remotes: ra.remotes });
   const teams = await both(() => P.team);
   ok("humans on different teams", teams[0] !== teams[1], teams);
