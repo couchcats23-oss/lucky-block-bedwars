@@ -1,7 +1,7 @@
 // Two simulated players end to end: queue -> host picked -> shared match -> movement, blocks, combat, beds, respawn, leaving.
 process.env.FILL_MS = "1200"; process.env.MIN_PLAYERS = "2"; process.env.PORT = "0";
 const path = require("path");
-const S = require(path.resolve(__dirname, "../mp-server/server.js"));
+const S = require(path.resolve(__dirname, "../../server/server.js"));
 const { open } = require("./harness");
 const HTML = path.resolve(process.argv[2]);
 let fails = 0;

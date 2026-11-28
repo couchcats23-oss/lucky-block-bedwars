@@ -4,6 +4,7 @@ const h=require('./harness');
  const sizes=[[1366,768,0],[1280,720,0],[1024,600,0],[850,306,1],[740,360,1],[667,375,1],[568,320,1],[932,430,1],[360,640,1],[412,915,1],[800,360,1],[960,540,0],[1920,1080,0]];
  for(const [w,hh,touch] of sizes){
   const {browser,page,errors}=await h.open(html,{w,h:hh,touch:!!touch});
+  await page.evaluate(()=>{const o=document.getElementById('orient');if(o)o.remove()}); /* portrait phones normally get the turn-sideways cover; the layout is still checked */
   await page.click('[data-m="2"]');await page.evaluate(()=>__frames(30));
   await page.evaluate(()=>{P.ar=2;P.pk=2;P.sw=1;P.bow=1;P.inv.wool=64;P.inv.clay=20;P.inv.glass=8;P.inv.end=10;P.inv.wood=5;P.inv.obs=2;P.inv.arrow=18;P.r.dia=2;P.r.em=1;P.r.iron=40;P.r.gold=9;P.inv.apple=4;P.inv.fire=2;P.inv.tnt=3;P.inv.pearl=2;P.inv.egg=1;P.inv.speed=1;});
   await page.evaluate(()=>V2.GP.invOpen());

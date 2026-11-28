@@ -3,7 +3,9 @@
    - Players pick a mode (1 solo, 2 doubles, 3 trios, 4 squads = players per team, 4 teams) and join that mode's queue.
    - A match starts when the queue is full (4 x mode players), or FILL_MS after the queue first holds MIN_PLAYERS people.
      Empty slots are filled by bots inside the game.
+   - Players waiting in a queue can vote to start now: when more than half of them vote, the match starts at once (needs MIN_PLAYERS).
    - One player is picked as host (best reported performance). The server only relays messages inside a room.
+   - While waiting in a queue, players can also set up voice chat with each other: only "rtc" set-up messages are relayed between queue members.
 */
 "use strict";
 const http = require("http"), crypto = require("crypto");
@@ -118,6 +120,7 @@ function onText(c, payload, isBin) {
       joinQueue(c, mode);
       break; }
     case "uq": leaveQueue(c); send(c, { t: "qx" }); break;
+    case "vote": if (c.q && !c.room) { c.vote = m.on ? 1 : 0; matchTick(); } break;
     case "to": relay(c, m); break;
     case "leave": leaveRoom(c, "left"); break;
     case "ping": send(c, { t: "pong", ts: m.ts }); break;
@@ -132,7 +135,7 @@ function status() {
 function leaveQueue(c) {
   if (!c.q) return;
   const q = queues[c.q], i = q.indexOf(c); if (i >= 0) q.splice(i, 1);
-  const was = c.q; c.q = 0;
+  const was = c.q; c.q = 0; c.vote = 0;
   if (queues[was].length < MIN_PLAYERS) fillAt[was] = 0;
 }
 function joinQueue(c, mode) {
@@ -141,16 +144,19 @@ function joinQueue(c, mode) {
   matchTick();
 }
 
+const votesOf = q => q.reduce((n, c) => n + (c.vote ? 1 : 0), 0);
+const needOf = q => Math.floor(q.length / 2) + 1;          /* more than half of the people waiting */
 function qStatus(mode) {
   const q = queues[mode], now = Date.now();
   const startIn = fillAt[mode] ? Math.max(0, Math.ceil((fillAt[mode] - now) / 1000)) : null;
-  for (const c of q) send(c, { t: "qs", mode, n: q.length, cap: cap(mode), min: MIN_PLAYERS, startIn });
+  const votes = votesOf(q), need = needOf(q), players = q.map(c => ({ id: c.id, name: c.name }));
+  for (const c of q) send(c, { t: "qs", mode, n: q.length, cap: cap(mode), min: MIN_PLAYERS, startIn, votes, need, voted: c.vote ? 1 : 0, players });
 }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function startMatch(mode, list) {
-  for (const c of list) { c.q = 0; }
+  for (const c of list) { c.q = 0; c.vote = 0; }
   list = shuffle(list.slice());
   /* host = best performance score; ties go to whoever waited longest (list order before shuffle isn't kept, so use join time) */
   let host = list[0];
@@ -174,6 +180,7 @@ function matchTick() {
     const q = queues[mode];
     for (;;) {
       if (q.length >= cap(mode)) { startMatch(mode, q.splice(0, cap(mode))); fillAt[mode] = 0; continue; }
+      if (q.length >= MIN_PLAYERS && votesOf(q) >= needOf(q)) { startMatch(mode, q.splice(0, q.length)); fillAt[mode] = 0; continue; }
       if (q.length >= MIN_PLAYERS) {
         if (!fillAt[mode]) fillAt[mode] = now + FILL_MS;
         else if (now >= fillAt[mode]) { startMatch(mode, q.splice(0, q.length)); fillAt[mode] = 0; }
@@ -184,10 +191,19 @@ function matchTick() {
   }
 }
 
+const QUEUE_RTC_MAX = 32 * 1024;
 function relay(c, m) {
-  const room = c.room; if (!room || m.d === undefined) return;
+  if (m.d === undefined) return;
   const to = m.to;
   const out = textFrame(JSON.stringify({ t: "m", from: c.id, d: m.d }));
+  if (!c.room) {                                 /* waiting in a queue: only voice-chat set-up messages go between queue members */
+    if (!c.q || !m.d || m.d.k !== "rtc" || out.length > QUEUE_RTC_MAX) return;
+    const q = queues[c.q];
+    if (to === "all") { for (const o of q) if (o !== c) rawSend(o, out); }
+    else { const o = q.find(x => x.id === (to | 0)); if (o && o !== c) rawSend(o, out); }
+    return;
+  }
+  const room = c.room;
   if (to === "all") { for (const o of room.members.values()) if (o !== c) rawSend(o, out); }
   else if (to === "host") { const h = room.members.get(room.host); if (h && h !== c) rawSend(h, out); }
   else { const o = room.members.get(to | 0); if (o && o !== c) rawSend(o, out); }
@@ -214,7 +230,7 @@ function drop(c) {
 const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
 const server = http.createServer((req, res) => {
   const u = req.url.split("?")[0];
-  if (u === "/health" || u === "/status") { res.writeHead(200, { ...cors, "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, v: VERSION, ...status() })); return; }
+  if (u === "/health" || u === "/status") { res.writeHead(200, { ...cors, "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, v: VERSION, features: ["vote", "queue-voice"], ...status() })); return; }
   res.writeHead(200, { ...cors, "Content-Type": "text/plain; charset=utf-8" });
   res.end("Lucky Block Bedwars matchmaking server\nWebSocket endpoint: /ws\nHealth: /health\n");
 });

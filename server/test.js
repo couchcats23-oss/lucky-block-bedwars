@@ -136,6 +136,60 @@ function client(port, name, perf, kit) {
   for (let i = 0; i < 4000; i++) fl.ws.send('{"t":"ping"}');
   ok("flood disconnects with 1008", (await Promise.race([fc, sleep(4000).then(() => 0)])) === 1008);
 
+  /* 10. vote to start: more than half of the people waiting */
+  S.queues[1].length = 0;
+  const [v1, v2, v3] = [client(port, "V1", 1), client(port, "V2", 2), client(port, "V3", 3)];
+  for (const x of [v1, v2, v3]) await x.hi();
+  for (const x of [v1, v2, v3]) x.send({ t: "q", mode: 1 });
+  const q3 = await v1.wait(m => m.t === "qs" && m.n === 3);
+  ok("queue status lists the players and the votes needed", q3 && q3.players.length === 3 && q3.votes === 0 && q3.need === 2 && q3.voted === 0, q3 && { n: q3.n, need: q3.need, names: q3.players.map(p => p.name) });
+  v1.send({ t: "vote", on: true });
+  const qv = await v1.wait(m => m.t === "qs" && m.votes === 1);
+  const qv2 = await v2.wait(m => m.t === "qs" && m.votes === 1);
+  ok("one vote is counted and is private to the voter's own flag", qv && qv.voted === 1 && qv2 && qv2.voted === 0, [qv && qv.voted, qv2 && qv2.voted]);
+  await sleep(250);
+  ok("one of three is not enough", !v1.inbox.some(m => m.t === "match") && !v2.inbox.some(m => m.t === "match"));
+  v1.send({ t: "vote", on: false });
+  const qr = await v1.wait(m => m.t === "qs" && m.votes === 0);
+  ok("a vote can be taken back", qr && qr.voted === 0, qr && qr.votes);
+  v1.send({ t: "vote", on: true }); v3.send({ t: "vote", on: true });
+  const tv = Date.now();
+  const mv = await Promise.all([v1, v2, v3].map(x => x.wait(m => m.t === "match", 1200)));
+  ok("two of three votes start the match at once (before the timer)", mv.every(Boolean) && Date.now() - tv < 900 && mv[0].players.length === 3, mv.map(Boolean));
+  ok("votes are cleared after the match starts", [...S.clients.values()].filter(c => c.vote).length === 0 || [v1, v2, v3].every(x => ![...S.clients.values()].find(c => c.id === x.id).vote));
+  /* alone, or two people who do not both agree, never starts */
+  const w1 = client(port, "W1", 1), w2 = client(port, "W2", 1); await w1.hi(); await w2.hi();
+  w1.send({ t: "q", mode: 1 }); w1.send({ t: "vote", on: true });
+  await sleep(200);
+  ok("a lone voter does not start a match", !w1.inbox.some(m => m.t === "match"));
+  w2.send({ t: "q", mode: 1 });
+  const qw = await w2.wait(m => m.t === "qs" && m.n === 2);
+  ok("two players need both votes", qw && qw.need === 2 && qw.votes === 1, qw && [qw.votes, qw.need]);
+  w1.send({ t: "uq" }); await w1.wait(m => m.t === "qx");
+  w1.send({ t: "q", mode: 1 });
+  const qw2 = await w2.wait(m => m.t === "qs" && m.n === 2);
+  ok("leaving the queue drops your vote", qw2 && qw2.votes === 0, qw2 && qw2.votes);
+  w1.send({ t: "uq" }); w2.send({ t: "uq" }); await sleep(100);
+
+  /* 11. voice chat set-up between people waiting in the same queue */
+  const [r1, r2, r3] = [client(port, "R1", 1), client(port, "R2", 1), client(port, "R3", 1)];
+  for (const x of [r1, r2, r3]) await x.hi();
+  r1.send({ t: "q", mode: 4 }); r2.send({ t: "q", mode: 4 }); r3.send({ t: "q", mode: 1 });
+  await r1.wait(m => m.t === "qs" && m.n >= 2);
+  r1.send({ t: "to", to: r2.id, d: { k: "rtc", t: "o", sdp: "x" } });
+  const g1 = await r2.wait(m => m.t === "m" && m.d && m.d.t === "o", 800);
+  ok("rtc set-up message reaches the other queue member", g1 && g1.from === r1.id && g1.d.sdp === "x", g1);
+  r1.send({ t: "to", to: "all", d: { k: "rtc", t: "v", on: 1 } });
+  const g2 = await r2.wait(m => m.t === "m" && m.d && m.d.t === "v", 800);
+  ok("to all reaches the whole queue", !!g2);
+  r1.send({ t: "to", to: r2.id, d: { k: "chat", text: "hi" } });
+  r1.send({ t: "to", to: r3.id, d: { k: "rtc", t: "o", sdp: "x" } });
+  await sleep(300);
+  ok("other message kinds are not relayed in a queue", !r2.inbox.some(m => m.t === "m" && m.d && m.d.k === "chat"));
+  ok("nothing leaks to a different queue", !r3.inbox.some(m => m.t === "m"));
+  for (const x of [r1, r2, r3]) x.send({ t: "uq" });
+  await sleep(100);
+
   console.log(fails ? "\n" + fails + " FAILED" : "\nALL PASSED");
   S.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

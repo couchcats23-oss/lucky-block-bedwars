@@ -10,6 +10,8 @@ A single-file 3D Bedwars game with lucky blocks, smart bots, online matchmaking 
 
 Pick Play online, choose Solo, Doubles, Trios or Squads, and wait in the queue. A match starts when the queue is full, or 30 seconds after two players are waiting. Bots fill empty slots. One player's browser (the best performer) hosts the match, so that tab must stay in focus.
 
-Voice chat is opt-in: open the Voice button, choose Listen only, Push to talk (hold X) or Open mic. It connects players directly, so players in voice can see each other's IP address.
+While you wait, you can vote to start now: the match begins as soon as more than half of the people in the queue vote. You can also talk to the others in the queue by voice.
+
+Voice chat is opt-in: open the Voice button, choose Listen only, Push to talk (hold X) or Open mic. A noise filter (on by default) cuts steady background noise. On phones the game goes fullscreen and locks to landscape when you start playing; if the browser won't allow that, a turn-sideways screen shows while the phone is upright. It connects players directly, so players in voice can see each other's IP address.
 
 For a private test, open the game with `?server=ws://localhost:8080/ws` while `node server/server.js` is running.

@@ -40,7 +40,8 @@ css.textContent=`#mp{margin:10px 0 6px;padding:10px;border:1px solid #ffb02055;b
 #mp #mps{display:block;min-height:15px;opacity:.8}
 #mq .pn{text-align:center}#mq h2{margin:0 0 6px;color:var(--ac)}#mq #mqn{font-size:34px;font-weight:700;margin:6px 0}
 #mq #mqs{min-height:20px}#mq small{display:block;opacity:.75;margin:6px 0 10px}#mq button{position:static;width:auto;height:auto;border-radius:8px;font-size:15px;opacity:1;padding:9px 18px}
-#mq .row{display:flex;gap:8px;justify-content:center}`;
+#mq .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#mq #mqp{font-size:12px;margin:2px 0 8px}#mq #mqv.on{outline:2px solid #6fe38a;background:#6fe38a22}`;
 document.head.appendChild(css);
 const menuP=$("menu").firstElementChild;
 const mp=document.createElement("div");mp.id="mp";
@@ -52,9 +53,10 @@ const offG=menuP.querySelector(".g:not(#kits):not(#mpg)"),nameIn=$("nm");
  const tw=document.createTreeWalker(menuP,NodeFilter.SHOW_TEXT);let nd;
  while((nd=tw.nextNode()))if(nd.nodeValue.indexOf("Offline and solo, with smart bots")>=0){nd.nodeValue=nd.nodeValue.replace("Offline and solo, with smart bots as teammates and enemies.","Play online with other players, or offline with smart bots as teammates and enemies.");break}}
 const mq=document.createElement("div");mq.id="mq";mq.className="ov";mq.hidden=true;
-mq.innerHTML=`<div class="p pn"><h2 id="mqt">Finding players</h2><div id="mqs"></div><div id="mqn"></div><small id="mqh"></small><div class="row"><button id="mqx">Cancel</button><button id="mqr" hidden>Try again</button></div></div>`;
+mq.innerHTML=`<div class="p pn"><h2 id="mqt">Finding players</h2><div id="mqs"></div><div id="mqn"></div><small id="mqh"></small><small id="mqp"></small><div class="row"><button id="mqv" hidden>Vote to start now</button><button id="mqx">Cancel</button><button id="mqr" hidden>Try again</button></div></div>`;
 $("menu").after(mq);
-const mqt=$("mqt"),mqs=$("mqs"),mqn=$("mqn"),mqh=$("mqh"),mqx=$("mqx"),mqr=$("mqr");
+const mqt=$("mqt"),mqs=$("mqs"),mqn=$("mqn"),mqh=$("mqh"),mqx=$("mqx"),mqr=$("mqr"),mqv=$("mqv"),mqp=$("mqp");
+mqv.onclick=()=>{if(NET.st==="queued")send({t:"vote",on:!NET.voted})};
 const mqShow=(t,s,n,h)=>{mq.hidden=false;mqt.textContent=t;mqs.textContent=s||"";mqn.textContent=n==null?"":n;mqh.textContent=h||""};
 const setCounts=on=>{NET.online=on;if(!on)return;const q=on.q||{};
  menuP.querySelectorAll("#mpg small[data-c]").forEach(s=>{const m=+s.dataset.c,n=q[m]|0;s.textContent=n?n+" waiting":"up to "+4*m+" players"});
@@ -81,21 +83,21 @@ function mpConnect(){
 function onClose(){
  if(NET.st==="playing"&&NET.role!=="off"){banner("DISCONNECTED","#ff5050",30,NET.role==="host"?"Others can't reach you":"Connection to the match was lost");NET.live=NET.role==="host"?NET.live:0;if(NET.role==="client")mqEnd("Connection lost","The connection to the server was lost.")}
  else if(NET.st==="queued"||NET.st==="connecting")mqErr("The connection closed.")}
-function mqErr(t){NET.st="idle";mqShow("Couldn't join",t,"","");mqx.textContent="Close";mqr.hidden=false}
+function mqErr(t){NET.st="idle";mqv.hidden=true;mqp.textContent="";mqShow("Couldn't join",t,"","");mqx.textContent="Close";mqr.hidden=false}
 function mqEnd(t,s){NET.live=0;mqShow(t,s,"","");mqx.textContent="Back to menu";mqr.hidden=true;mqx.onclick=()=>location.reload()}
 
 async function startQueue(mode){
- if(NET.st!=="idle")return;NET.cancel=0;NET.mode=mode;NET.st="connecting";mqx.textContent="Cancel";mqx.onclick=cancelQueue;mqr.hidden=true;
+ if(NET.st!=="idle")return;NET.cancel=0;NET.mode=mode;NET.st="connecting";mqx.textContent="Cancel";mqx.onclick=cancelQueue;mqr.hidden=true;mqv.hidden=true;mqp.textContent="";NET.voted=0;NET.qplayers=[];
  mqShow("Connecting",MODES[mode-1][0]+" queue","","");
  try{await mpConnect()}catch(e){if(NET.cancel)return;mqErr(e.message||"Connection failed");return}
  if(NET.cancel)return;
  NET.st="queued";mqShow("Finding players",MODES[mode-1][0]+" queue","…","");
  send({t:"q",mode,name:myName(),kit:selKit,perf:perfScore()})}
-function cancelQueue(){NET.cancel=1;if(NET.st==="queued")send({t:"uq"});NET.st="idle";mq.hidden=true}
+function cancelQueue(){NET.cancel=1;if(NET.st==="queued")send({t:"uq"});NET.st="idle";mq.hidden=true;mqv.hidden=true;NET.voted=0;NET.qplayers=[]}
 mqx.onclick=cancelQueue;
 mqr.onclick=()=>{mq.hidden=true;NET.st="idle";startQueue(NET.mode)};
 mp.addEventListener("click",e=>{const b=e.target.closest("[data-mp]");if(b)startQueue(+b.dataset.mp)});
-addEventListener("keydown",e=>{if(e.code==="Escape"&&!mq.hidden&&mqx.onclick===cancelQueue){e.preventDefault();e.stopImmediatePropagation();cancelQueue()}},true);
+addEventListener("keydown",e=>{if(e.code==="Escape"&&!mq.hidden&&mqx.onclick===cancelQueue){if(NET.voice&&NET.voice.isOpen()){NET.voice.close();e.preventDefault();e.stopImmediatePropagation();return}e.preventDefault();e.stopImmediatePropagation();cancelQueue()}},true);
 
 /* keep the menu counts fresh (this also wakes a sleeping server before anyone presses a button) */
 {let busy=0;const poll=async()=>{if(busy||go||NET.st==="playing"||document.hidden)return;const u=mpUrl();if(!u)return;busy=1;
@@ -108,8 +110,12 @@ VIS.push(dt=>{if(dt>0)NET.fa+=(dt-NET.fa)*.04});
 function onMsg(m){
  switch(m.t){
   case "on":setCounts(m.d||m);break;
-  case "hello":setCounts(m.online);break;
-  case "qs":if(NET.st==="queued"){const w=m.n<m.min?"Waiting for another player":m.startIn==null?"":"Match starts in "+m.startIn+"s (or when full)";
+  case "hello":NET.me=m.id;setCounts(m.online);break;
+  case "qs":if(NET.st==="queued"){
+    NET.qplayers=Array.isArray(m.players)?m.players:[];NET.voted=m.voted?1:0;
+    const names=NET.qplayers.map(p=>p.id===NET.me?"you":p.name);mqp.textContent=names.length>1?"In this queue: "+names.slice(0,8).join(", ")+(names.length>8?" and "+(names.length-8)+" more":""):"";
+    if(m.need!=null&&m.n>=m.min){mqv.hidden=false;mqv.classList.toggle("on",!!NET.voted);mqv.textContent=(NET.voted?"Voted to start":"Vote to start now")+" ("+m.votes+"/"+m.need+")";mqv.title="The match starts as soon as more than half of the players in the queue vote"}else mqv.hidden=true
+    const w=m.n<m.min?"Waiting for another player":m.startIn==null?"":"Match starts in "+m.startIn+"s (or when full)";
     mqShow("Finding players",MODES[m.mode-1][0]+" queue · "+m.n+" of "+m.cap,m.startIn!=null&&m.n>=m.min?m.startIn:"…",w+(m.n<m.min?". Bots will fill the empty spots.":". Bots will fill the empty spots."))}break;
   case "qx":break;
   case "match":onMatch(m);break;
@@ -119,7 +125,7 @@ function onMsg(m){
  }}
 function onMatch(m){
  NET.st="starting";NET.mode=m.mode;NET.me=m.you;NET.hostId=m.host;NET.players=m.players;
- mqShow("Match found","Loading "+MODES[m.mode-1][0]+" match…","","");mqx.hidden=true;
+ mqShow("Match found","Loading "+MODES[m.mode-1][0]+" match…","","");mqx.hidden=true;mqv.hidden=true;mqp.textContent="";
  if(m.you===m.host){NET.role="host";setTimeout(hostStart,200)}
  else{NET.role="client";NET.startTimer=setTimeout(()=>{if(NET.st==="starting")mqEnd("Couldn't start","The host didn't send the match. Try again.")},25000)}}
 function onGone(id){if(NET.voice)NET.voice.gone(id);const e=entOf(id);if(!e)return;

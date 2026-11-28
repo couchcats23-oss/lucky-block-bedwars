@@ -1,7 +1,7 @@
 // Proximity voice chat with REAL WebRTC between three headless Chromium pages (fake microphone), through the in-process relay server.
 process.env.FILL_MS = "1500"; process.env.MIN_PLAYERS = "2"; process.env.PORT = "0";
 const path = require("path");
-const S = require(path.resolve(__dirname, "../mp-server/server.js"));
+const S = require(path.resolve(__dirname, "../../server/server.js"));
 const { open } = require("./harness");
 const HTML = path.resolve(process.argv[2]);
 let fails = 0;

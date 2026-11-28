@@ -1,5 +1,5 @@
 process.env.FILL_MS = "20000"; process.env.MIN_PLAYERS = "2"; process.env.PORT = "0";
-const path = require("path"), S = require(path.resolve(__dirname, "../mp-server/server.js"));
+const path = require("path"), S = require(path.resolve(__dirname, "../../server/server.js"));
 const { open, shot } = require("./harness");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
